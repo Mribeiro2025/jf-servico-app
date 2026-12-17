@@ -29,6 +29,7 @@
           <li><button class="nav-btn" data-tab="orcamento">💬 Orçamento & WhatsApp</button></li>
           <li><button class="nav-btn" data-tab="compras">🛒 Compras & Fornecedores</button></li>
           <li><button class="nav-btn" data-tab="estoque">📦 Estoque & Obras</button></li>
+          <li><button class="nav-btn" data-tab="financeiro">💰 Financeiro</button></li>
           <li><button class="nav-btn" data-tab="calibragem">⚙️ Calibragem & Preços</button></li>
         </ul>
       </div>
@@ -107,6 +108,92 @@
             </div>
           </div>
         </div>
+
+        <!-- DETALHE DA OBRA SELECIONADA -->
+        <div class="card" id="painel-detalhe-obra" style="display: none; border-left: 5px solid var(--azul-royal);">
+          <div class="card-header" style="flex-wrap: wrap; gap: 10px;">
+            <div>
+              <span class="pill pill-info" id="det-obra-status">Status</span>
+              <h2 class="card-title" id="det-obra-titulo" style="font-size: 1.2rem; margin-top: 4px;">Detalhes da Obra</h2>
+              <p id="det-obra-meta" style="font-size: 0.84rem; color: var(--texto-secundario);"></p>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-whatsapp" id="btn-iniciar-obra" onclick="iniciarObraSelecionada()">▶ Iniciar Obra</button>
+              <button type="button" class="btn btn-outline" onclick="fecharDetalheObra()">Fechar Detalhes</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid" style="margin-bottom: 16px;">
+            <div class="item-card" style="margin-bottom: 0;">
+              <div class="kpi-label">Valor Fechado</div>
+              <div class="kpi-value" id="det-val-total" style="font-size: 1.25rem;">R$ 0,00</div>
+              <div class="kpi-meta" id="det-val-mo">Mão de obra: R$ 0,00</div>
+            </div>
+            <div class="item-card" style="margin-bottom: 0;">
+              <div class="kpi-label">Materiais (Previsto vs. Estoque)</div>
+              <div class="kpi-value" id="det-val-mat-real" style="font-size: 1.25rem;">R$ 0,00</div>
+              <div class="kpi-meta" id="det-val-mat-prev">Previsto: R$ 0,00</div>
+            </div>
+            <div class="item-card" style="margin-bottom: 0;">
+              <div class="kpi-label">Perda Técnica Prevista</div>
+              <div class="kpi-value" id="det-val-perda" style="font-size: 1.25rem;">R$ 0,00</div>
+              <div class="kpi-meta">Margem de recorte/sobra</div>
+            </div>
+            <div class="item-card" style="margin-bottom: 0;">
+              <div class="kpi-label">Progresso das Atividades</div>
+              <div class="kpi-value" id="det-progresso-pct" style="font-size: 1.25rem;">0%</div>
+              <div class="progress-track">
+                <div class="progress-fill" id="det-progresso-bar" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="two-col-grid" style="margin-bottom: 0;">
+            <div>
+              <div class="card-header">
+                <h3 class="card-title">Checklist de Execução (Feito x Falta Fazer)</h3>
+              </div>
+              <form id="form-nova-atividade" class="form-grid" style="margin-bottom: 12px;">
+                <div class="form-group">
+                  <select id="atv-categoria">
+                    <option value="Eletrica">Elétrica</option>
+                    <option value="Pintura">Pintura</option>
+                    <option value="Drywall">Drywall</option>
+                    <option value="Geral">Geral</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <input type="text" id="atv-descricao" placeholder="Nova atividade / etapa..." required />
+                </div>
+                <div class="form-group full">
+                  <button type="submit" class="btn btn-outline" style="width: 100%;">+ Adicionar Atividade ao Checklist</button>
+                </div>
+              </form>
+              <div id="lista-atividades-obra"></div>
+            </div>
+
+            <div>
+              <div class="card-header">
+                <h3 class="card-title">Consumo de Materiais do Estoque nesta Obra</h3>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Material</th>
+                      <th>Qtd</th>
+                      <th>Custo</th>
+                      <th>Obs.</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabela-consumo-obra">
+                    <tr><td colspan="4">Nenhum consumo registrado para esta obra.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- ABA 2: ORÇAMENTO & WHATSAPP -->
@@ -126,9 +213,13 @@
                 <label>WhatsApp do Cliente *</label>
                 <input type="text" id="cli-telefone" placeholder="Ex.: 11999998888" required />
               </div>
-              <div class="form-group">
+              <div class="form-group full">
                 <label>Título do Serviço / Obra *</label>
                 <input type="text" id="obra-titulo" placeholder="Ex.: Reforma Elétrica, Drywall e Pintura" required />
+              </div>
+              <div class="form-group">
+                <label>Início Previsto</label>
+                <input type="date" id="obra-inicio" />
               </div>
               <div class="form-group">
                 <label>Prazo Estimado de Entrega</label>
@@ -137,6 +228,10 @@
               <div class="form-group full">
                 <label>Endereço / Observação do Local</label>
                 <input type="text" id="cli-endereco" placeholder="Bairro, rua ou referência" />
+              </div>
+              <div class="form-group full">
+                <label>Observações Gerais da Proposta</label>
+                <textarea id="obra-obs" rows="2" placeholder="Condições de acesso, horário de trabalho, materiais fornecidos pelo cliente..."></textarea>
               </div>
 
               <div class="form-group full">
@@ -162,11 +257,13 @@
 
           <div class="card">
             <div class="card-header">
-              <h2 class="card-title">Resumo Financeiro & Envio Formal WhatsApp</h2>
+              <h2 class="card-title">Cabeçalho da Proposta & Envio WhatsApp</h2>
             </div>
 
+            <div id="proposta-cabecalho-preview" class="proposta-cabecalho"></div>
+
             <div id="resumo-calculo">
-              <p><strong>Mão de obra + margem:</strong> <span id="calc-mo">R$ 0,00</span></p>
+              <p><strong>Mão de obra + adicional + margem:</strong> <span id="calc-mo">R$ 0,00</span></p>
               <p><strong>Materiais previstos:</strong> <span id="calc-mat">R$ 0,00</span></p>
               <p><strong>Perda técnica embutida:</strong> <span id="calc-perda">R$ 0,00</span></p>
               <p><strong>Deslocamento:</strong> <span id="calc-desl">R$ 0,00</span></p>
@@ -388,62 +485,244 @@
         </div>
       </section>
 
-      <!-- ABA 5: CALIBRAGEM & PREÇOS -->
-      <section id="tab-calibragem" class="tab-panel" style="display: none;">
-        <div class="card" style="max-width: 720px;">
-          <div class="card-header">
-            <h2 class="card-title">Calibragem de Custos, Margem e Perdas Técnicas</h2>
+      <!-- ABA 5: FINANCEIRO -->
+      <section id="tab-financeiro" class="tab-panel" style="display: none;">
+        <div class="kpi-grid">
+          <div class="card">
+            <div class="kpi-label">Total Recebido</div>
+            <div class="kpi-value" id="fin-kpi-recebido" style="color: var(--verde-ok);">R$ 0,00</div>
+            <div class="kpi-meta">Entradas confirmadas nas obras</div>
           </div>
-          <form id="form-calibragem">
-            <div class="form-grid" style="margin-bottom: 16px;">
+          <div class="card">
+            <div class="kpi-label">A Receber</div>
+            <div class="kpi-value" id="fin-kpi-areceber" style="color: var(--azul-royal);">R$ 0,00</div>
+            <div class="kpi-meta">Saldo pendente de clientes</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Gastos Reais (Estoque + Notas)</div>
+            <div class="kpi-value" id="fin-kpi-custos" style="color: var(--alerta-ambar);">R$ 0,00</div>
+            <div class="kpi-meta">Materiais consumidos + despesas</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Lucro Real (Recebido - Custos)</div>
+            <div class="kpi-value" id="fin-kpi-lucro">R$ 0,00</div>
+            <div class="kpi-meta">Resultado líquido realizado</div>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Lançar Recebimento ou Gasto com Foto da Nota</h2>
+            </div>
+            <form id="form-financeiro" class="form-grid">
               <div class="form-group">
-                <label>Valor Hora Base (R$)</label>
-                <input type="number" step="0.01" id="cal-hora" required />
+                <label>Tipo *</label>
+                <select id="fin-tipo" required>
+                  <option value="RECEBIMENTO">Recebimento (Entrada do Cliente)</option>
+                  <option value="DESPESA">Gasto / Despesa da Obra</option>
+                </select>
               </div>
               <div class="form-group">
-                <label>Taxa de Deslocamento / Visita (R$)</label>
-                <input type="number" step="0.01" id="cal-deslocamento" required />
+                <label>Obra *</label>
+                <select id="fin-obra" required>
+                  <option value="">Carregando obras...</option>
+                </select>
               </div>
               <div class="form-group">
-                <label>Validade do Orçamento (dias)</label>
-                <input type="number" id="cal-validade" required />
+                <label>Categoria *</label>
+                <select id="fin-categoria">
+                  <option value="Parcela / Sinal">Parcela / Sinal</option>
+                  <option value="Combustível / Deslocamento">Combustível / Deslocamento</option>
+                  <option value="Alimentação">Alimentação</option>
+                  <option value="Material Avulso">Material Avulso</option>
+                  <option value="Ferramentas / Outros">Ferramentas / Outros</option>
+                </select>
               </div>
-            </div>
-
-            <div class="slider-row">
-              <div class="slider-header">
-                <span>Margem de Lucro Desejada</span>
-                <span id="lbl-margem">25%</span>
+              <div class="form-group">
+                <label>Valor (R$) *</label>
+                <input type="number" step="0.01" min="0.01" id="fin-valor" placeholder="0.00" required />
               </div>
-              <input type="range" min="0" max="100" step="1" id="cal-margem" oninput="syncSliderLabels()" />
-            </div>
-
-            <div class="slider-row">
-              <div class="slider-header">
-                <span>Perda Técnica — Elétrica (cabos, conexões, sobras)</span>
-                <span id="lbl-perda-eletrica">5%</span>
+              <div class="form-group">
+                <label>Descrição *</label>
+                <input type="text" id="fin-descricao" placeholder="Ex.: 50% entrada / Gasolina / Nota ferragem" required />
               </div>
-              <input type="range" min="0" max="40" step="1" id="cal-perda-eletrica" oninput="syncSliderLabels()" />
-            </div>
-
-            <div class="slider-row">
-              <div class="slider-header">
-                <span>Perda Técnica — Drywall (recortes, emendas, chapas)</span>
-                <span id="lbl-perda-drywall">10%</span>
+              <div class="form-group">
+                <label>Data</label>
+                <input type="date" id="fin-data" />
               </div>
-              <input type="range" min="0" max="40" step="1" id="cal-perda-drywall" oninput="syncSliderLabels()" />
-            </div>
-
-            <div class="slider-row">
-              <div class="slider-header">
-                <span>Perda Técnica — Pintura (respingos, absorção, lixas)</span>
-                <span id="lbl-perda-pintura">8%</span>
+              <div class="form-group full">
+                <label>Foto / Comprovante da Nota (opcional)</label>
+                <input type="file" id="fin-comprovante" accept="image/*" />
+                <div id="fin-comprovante-preview" style="margin-top: 8px;"></div>
               </div>
-              <input type="range" min="0" max="40" step="1" id="cal-perda-pintura" oninput="syncSliderLabels()" />
-            </div>
+              <div class="form-group full">
+                <button type="submit" class="btn btn-primary">Salvar Lançamento Financeiro</button>
+              </div>
+            </form>
+          </div>
 
-            <button type="submit" class="btn btn-primary">Salvar Calibragem no Banco</button>
-          </form>
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Saúde Financeira por Obra</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Obra</th>
+                    <th>Recebido / A Receber</th>
+                    <th>Gastos Reais</th>
+                    <th>Lucro Real</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-financeiro-obras">
+                  <tr><td colspan="4">Carregando...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Extrato de Recebimentos e Gastos (Com Comprovantes)</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data / Tipo</th>
+                  <th>Obra & Descrição</th>
+                  <th>Valor</th>
+                  <th>Comprovante</th>
+                </tr>
+              </thead>
+              <tbody id="tabela-financeiro-extrato">
+                <tr><td colspan="4">Nenhum lançamento financeiro registrado.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 6: CALIBRAGEM & PREÇOS -->
+      <section id="tab-calibragem" class="tab-panel" style="display: none;">
+        <div class="two-col-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Calibragem de Custos, Margem e Perdas Técnicas</h2>
+            </div>
+            <form id="form-calibragem">
+              <div class="form-grid" style="margin-bottom: 16px;">
+                <div class="form-group">
+                  <label>Valor Hora Base (R$)</label>
+                  <input type="number" step="0.01" id="cal-hora" required />
+                </div>
+                <div class="form-group">
+                  <label>Taxa de Deslocamento / Visita (R$)</label>
+                  <input type="number" step="0.01" id="cal-deslocamento" required />
+                </div>
+                <div class="form-group">
+                  <label>Validade do Orçamento (dias)</label>
+                  <input type="number" id="cal-validade" required />
+                </div>
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-header">
+                  <span>Margem de Lucro Desejada</span>
+                  <span id="lbl-margem">25%</span>
+                </div>
+                <input type="range" min="0" max="100" step="1" id="cal-margem" oninput="syncSliderLabels()" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-header">
+                  <span>Perda Técnica — Elétrica (cabos, conexões, sobras)</span>
+                  <span id="lbl-perda-eletrica">5%</span>
+                </div>
+                <input type="range" min="0" max="40" step="1" id="cal-perda-eletrica" oninput="syncSliderLabels()" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-header">
+                  <span>Perda Técnica — Drywall (recortes, emendas, chapas)</span>
+                  <span id="lbl-perda-drywall">10%</span>
+                </div>
+                <input type="range" min="0" max="40" step="1" id="cal-perda-drywall" oninput="syncSliderLabels()" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-header">
+                  <span>Perda Técnica — Pintura (respingos, absorção, lixas)</span>
+                  <span id="lbl-perda-pintura">8%</span>
+                </div>
+                <input type="range" min="0" max="40" step="1" id="cal-perda-pintura" oninput="syncSliderLabels()" />
+              </div>
+
+              <button type="submit" class="btn btn-primary">Salvar Calibragem no Banco</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Catálogo de Serviços Pré-Validados</h2>
+            </div>
+            <form id="form-servico-base" class="form-grid" style="margin-bottom: 16px;">
+              <div class="form-group">
+                <label>Categoria *</label>
+                <select id="novo-srv-cat" required>
+                  <option value="Eletrica">Elétrica</option>
+                  <option value="Pintura">Pintura</option>
+                  <option value="Drywall">Drywall</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Nome do Serviço *</label>
+                <input type="text" id="novo-srv-nome" placeholder="Ex.: Ponto de tomada 20A" required />
+              </div>
+              <div class="form-group">
+                <label>Unidade *</label>
+                <input type="text" id="novo-srv-un" value="ponto" required />
+              </div>
+              <div class="form-group">
+                <label>Valor Mão de Obra (R$) *</label>
+                <input type="number" step="0.01" min="0" id="novo-srv-mo" placeholder="95.00" required />
+              </div>
+              <div class="form-group">
+                <label>Adicional Padrão (R$)</label>
+                <input type="number" step="0.01" min="0" id="novo-srv-adic" value="0" />
+              </div>
+              <div class="form-group">
+                <label>Descrição Padrão</label>
+                <input type="text" id="novo-srv-desc" placeholder="Ex.: Instalação com teste de carga" />
+              </div>
+              <div class="form-group full">
+                <label>Observação Técnica Padrão</label>
+                <input type="text" id="novo-srv-obs" placeholder="Ex.: Inclui acabamento com espelho" />
+              </div>
+              <div class="form-group full">
+                <button type="submit" class="btn btn-outline" style="width: 100%;">+ Salvar Serviço Pré-Validado</button>
+              </div>
+            </form>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Serviço</th>
+                    <th>Categoria</th>
+                    <th>Un.</th>
+                    <th>Valor Base</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-servicos-base">
+                  <tr><td colspan="4">Carregando serviços...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </section>
     </main>
@@ -455,6 +734,7 @@
     <button data-tab="orcamento">💬<span>Orçar</span></button>
     <button data-tab="compras">🛒<span>Compras</span></button>
     <button data-tab="estoque">📦<span>Estoque</span></button>
+    <button data-tab="financeiro">💰<span>Financ.</span></button>
     <button data-tab="calibragem">⚙️<span>Ajustes</span></button>
   </nav>
 
