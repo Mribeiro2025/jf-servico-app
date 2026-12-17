@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="JF Serviço API", version="1.0.0")
+app = FastAPI(title="JF Serviço API", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -98,6 +98,7 @@ class CompraMaterialIn(BaseModel):
     valor_unitario: float
     data_compra: Optional[date] = None
     nota_observacao: Optional[str] = None
+    adicionar_estoque: bool = True
 
 
 class ItemOrcamento(BaseModel):
@@ -152,6 +153,8 @@ class ServicoBaseIn(BaseModel):
 class AtividadeIn(BaseModel):
     categoria: str = "Geral"
     descricao: str
+    valor_adicional: float = 0.0
+    somar_no_total: bool = False
 
 
 class AtividadeUpdateIn(BaseModel):
@@ -230,6 +233,69 @@ def _recalcular_financeiro_obra(cur, obra_id: str):
     )
 
 
+def _registrar_entrada_estoque_cur(
+    cur,
+    material_nome: str,
+    categoria: str,
+    unidade: str,
+    quantidade: float,
+    custo_unitario: float,
+    observacao: Optional[str] = None,
+):
+    nome_limpo = material_nome.strip()
+    cur.execute(
+        "SELECT * FROM estoque_itens WHERE LOWER(TRIM(material_nome)) = LOWER(TRIM(%s)) LIMIT 1;",
+        (nome_limpo,),
+    )
+    existente = cur.fetchone()
+
+    if existente:
+        qtd_ant = float(existente["quantidade_atual"])
+        custo_ant = float(existente["custo_unitario_medio"])
+        qtd_nova = qtd_ant + quantidade
+        custo_medio = (
+            ((qtd_ant * custo_ant) + (quantidade * custo_unitario)) / qtd_nova
+            if qtd_nova > 0
+            else custo_unitario
+        )
+
+        cur.execute(
+            """
+            UPDATE estoque_itens
+            SET quantidade_atual = %s,
+                custo_unitario_medio = %s,
+                unidade = %s,
+                categoria = %s,
+                atualizado_em = NOW()
+            WHERE id = %s
+            RETURNING *;
+            """,
+            (round(qtd_nova, 2), round(custo_medio, 2), unidade.strip(), categoria, existente["id"]),
+        )
+        item = cur.fetchone()
+    else:
+        cur.execute(
+            """
+            INSERT INTO estoque_itens (material_nome, categoria, unidade, quantidade_atual, custo_unitario_medio)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING *;
+            """,
+            (nome_limpo, categoria, unidade.strip(), round(quantidade, 2), round(custo_unitario, 2)),
+        )
+        item = cur.fetchone()
+
+    custo_total = round(quantidade * custo_unitario, 2)
+    cur.execute(
+        """
+        INSERT INTO estoque_movimentacoes
+        (estoque_item_id, tipo, quantidade, custo_unitario, custo_total, observacao)
+        VALUES (%s, 'ENTRADA', %s, %s, %s, %s);
+        """,
+        (item["id"], quantidade, custo_unitario, custo_total, observacao),
+    )
+    return item
+
+
 # --- ROTAS GERAIS & DASHBOARD ---
 @app.get("/api/health")
 def healthcheck():
@@ -254,7 +320,7 @@ def obter_dashboard():
                 SELECT o.*, c.nome AS cliente_nome, c.telefone AS cliente_telefone
                 FROM obras o
                 LEFT JOIN clientes c ON c.id = o.cliente_id
-                ORDER BY o.criado_em DESC LIMIT 20;
+                ORDER BY o.criado_em DESC LIMIT 50;
                 """
             )
             obras = cur.fetchall()
@@ -629,12 +695,13 @@ def detalhar_obra(obra_id: str):
                     itens = json.loads(itens)
                 for idx, it in enumerate(itens or [], start=1):
                     desc = f"{it.get('descricao', 'Serviço')} ({it.get('quantidade', 1)} {it.get('unidade', 'un')})"
+                    adic = float(it.get("adicional_valor") or 0)
                     cur.execute(
                         """
-                        INSERT INTO obra_atividades (obra_id, categoria, descricao, concluida, ordem)
-                        VALUES (%s::uuid, %s, %s, FALSE, %s);
+                        INSERT INTO obra_atividades (obra_id, categoria, descricao, valor_adicional, somar_no_total, concluida, ordem)
+                        VALUES (%s::uuid, %s, %s, %s, FALSE, FALSE, %s);
                         """,
-                        (obra_id, it.get("categoria", "Geral"), desc, idx),
+                        (obra_id, it.get("categoria", "Geral"), desc, adic, idx),
                     )
                 conn.commit()
                 cur.execute(
@@ -699,6 +766,8 @@ def iniciar_obra(obra_id: str):
 def adicionar_atividade_obra(obra_id: str, payload: AtividadeIn):
     if not payload.descricao.strip():
         raise HTTPException(status_code=400, detail="Descrição da atividade é obrigatória.")
+    valor_adic = round(max(0.0, float(payload.valor_adicional or 0.0)), 2)
+
     try:
         with get_conn() as conn, conn.cursor() as cur:
             cur.execute(
@@ -708,13 +777,32 @@ def adicionar_atividade_obra(obra_id: str, payload: AtividadeIn):
             prox = int(cur.fetchone()["prox"])
             cur.execute(
                 """
-                INSERT INTO obra_atividades (obra_id, categoria, descricao, concluida, ordem)
-                VALUES (%s::uuid, %s, %s, FALSE, %s)
+                INSERT INTO obra_atividades (obra_id, categoria, descricao, valor_adicional, somar_no_total, concluida, ordem)
+                VALUES (%s::uuid, %s, %s, %s, %s, FALSE, %s)
                 RETURNING *;
                 """,
-                (obra_id, payload.categoria.strip() or "Geral", payload.descricao.strip(), prox),
+                (
+                    obra_id,
+                    payload.categoria.strip() or "Geral",
+                    payload.descricao.strip(),
+                    valor_adic,
+                    bool(payload.somar_no_total),
+                    prox,
+                ),
             )
             nova = cur.fetchone()
+
+            if valor_adic > 0 and payload.somar_no_total:
+                cur.execute(
+                    """
+                    UPDATE obras
+                    SET valor_total_fechado = COALESCE(valor_total_fechado, 0) + %s,
+                        valor_mao_obra = COALESCE(valor_mao_obra, 0) + %s
+                    WHERE id = %s::uuid;
+                    """,
+                    (valor_adic, valor_adic, obra_id),
+                )
+
             pct = _recalcular_progresso_obra(cur, obra_id)
             conn.commit()
         return {"status": "ok", "atividade": nova, "progresso_pct": pct}
@@ -939,8 +1027,28 @@ def registrar_compra(compra: CompraMaterialIn):
                     compra.nota_observacao,
                 ),
             )
+
+            if compra.adicionar_estoque:
+                obs_est = f"Compra fornecedor: {compra.fornecedor_nome.strip()}"
+                if compra.nota_observacao:
+                    obs_est += f" ({compra.nota_observacao.strip()})"
+                _registrar_entrada_estoque_cur(
+                    cur=cur,
+                    material_nome=compra.material_nome,
+                    categoria=compra.categoria,
+                    unidade=compra.unidade,
+                    quantidade=compra.quantidade,
+                    custo_unitario=compra.valor_unitario,
+                    observacao=obs_est,
+                )
+
             conn.commit()
-        return {"status": "ok", "mensagem": "Compra registrada com sucesso."}
+        msg = (
+            "Compra registrada e adicionada ao Estoque com sucesso!"
+            if compra.adicionar_estoque
+            else "Compra registrada com sucesso."
+        )
+        return {"status": "ok", "mensagem": msg}
     except HTTPException:
         raise
     except Exception as exc:
@@ -981,7 +1089,7 @@ def listar_estoque(obra_id: Optional[str] = None):
                 LEFT JOIN clientes c ON c.id = o.cliente_id
                 {filtro_sql}
                 ORDER BY m.criado_em DESC
-                LIMIT 40;
+                LIMIT 60;
                 """,
                 params,
             )
@@ -1011,58 +1119,15 @@ def entrada_estoque(dados: EstoqueEntradaIn):
 
     try:
         with get_conn() as conn, conn.cursor() as cur:
-            nome_limpo = dados.material_nome.strip()
-            cur.execute(
-                "SELECT * FROM estoque_itens WHERE LOWER(TRIM(material_nome)) = LOWER(TRIM(%s)) LIMIT 1;",
-                (nome_limpo,),
+            item = _registrar_entrada_estoque_cur(
+                cur=cur,
+                material_nome=dados.material_nome,
+                categoria=dados.categoria,
+                unidade=dados.unidade,
+                quantidade=dados.quantidade,
+                custo_unitario=dados.custo_unitario,
+                observacao=dados.observacao,
             )
-            existente = cur.fetchone()
-
-            if existente:
-                qtd_ant = float(existente["quantidade_atual"])
-                custo_ant = float(existente["custo_unitario_medio"])
-                qtd_nova = qtd_ant + dados.quantidade
-                custo_medio = (
-                    ((qtd_ant * custo_ant) + (dados.quantidade * dados.custo_unitario)) / qtd_nova
-                    if qtd_nova > 0
-                    else dados.custo_unitario
-                )
-
-                cur.execute(
-                    """
-                    UPDATE estoque_itens
-                    SET quantidade_atual = %s,
-                        custo_unitario_medio = %s,
-                        unidade = %s,
-                        categoria = %s,
-                        atualizado_em = NOW()
-                    WHERE id = %s
-                    RETURNING *;
-                    """,
-                    (round(qtd_nova, 2), round(custo_medio, 2), dados.unidade.strip(), dados.categoria, existente["id"]),
-                )
-                item = cur.fetchone()
-            else:
-                cur.execute(
-                    """
-                    INSERT INTO estoque_itens (material_nome, categoria, unidade, quantidade_atual, custo_unitario_medio)
-                    VALUES (%s, %s, %s, %s, %s)
-                    RETURNING *;
-                    """,
-                    (nome_limpo, dados.categoria, dados.unidade.strip(), round(dados.quantidade, 2), round(dados.custo_unitario, 2)),
-                )
-                item = cur.fetchone()
-
-            custo_total = round(dados.quantidade * dados.custo_unitario, 2)
-            cur.execute(
-                """
-                INSERT INTO estoque_movimentacoes
-                (estoque_item_id, tipo, quantidade, custo_unitario, custo_total, observacao)
-                VALUES (%s, 'ENTRADA', %s, %s, %s, %s);
-                """,
-                (item["id"], dados.quantidade, dados.custo_unitario, custo_total, dados.observacao),
-            )
-
             conn.commit()
         return {"status": "ok", "item": item}
     except HTTPException:
@@ -1163,7 +1228,7 @@ def obter_financeiro(obra_id: Optional[str] = None):
             cur.execute(
                 """
                 SELECT
-                    o.id, o.titulo, o.status, o.valor_total_fechado,
+                    o.id, o.titulo, o.status, o.criado_em, o.prazo_entrega, o.valor_total_fechado,
                     COALESCE(o.valor_recebido, 0) AS valor_recebido,
                     COALESCE(o.valor_materiais_real, 0) AS valor_materiais_real,
                     COALESCE(o.outras_despesas_real, 0) AS outras_despesas_real,
