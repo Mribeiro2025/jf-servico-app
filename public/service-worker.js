@@ -2,8 +2,8 @@ const CACHE_NAME = "jf-servico-v1";
 const ASSETS_TO_CACHE = [
   "/",
   "/index.html",
-  "/css/style.css",
-  "/js/app.js",
+  "/style.css",
+  "/app.js",
   "/manifest.json"
 ];
 
