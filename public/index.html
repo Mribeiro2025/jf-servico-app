@@ -1,0 +1,340 @@
+public/index.html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0D3B66" />
+  <title>JF Serviço — Gestão, Orçamentos e Obras</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Menu Lateral Desktop -->
+    <aside class="sidebar">
+      <div>
+        <div class="brand-box">
+          <div class="brand-badge">JF</div>
+          <div>
+            <div class="brand-title">JF SERVIÇO</div>
+            <div class="brand-sub">Elétrica • Pintura • Drywall</div>
+          </div>
+        </div>
+
+        <ul class="nav-list">
+          <li><button class="nav-btn active" data-tab="dashboard">📊 Dashboard & Obras</button></li>
+          <li><button class="nav-btn" data-tab="orcamento">💬 Orçamento & WhatsApp</button></li>
+          <li><button class="nav-btn" data-tab="compras">🛒 Compras & Fornecedores</button></li>
+          <li><button class="nav-btn" data-tab="calibragem">⚙️ Calibragem & Preços</button></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <strong>Fábio</strong><br />
+        WhatsApp: (11) 97603-7641<br />
+        Qualidade, segurança e acabamento perfeito!
+      </div>
+    </aside>
+
+    <!-- Conteúdo Principal -->
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Dashboard & Visão Estratégica</h1>
+          <p id="page-subtitle">Acompanhamento de obras, prazos, perdas técnicas e compras</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-outline" id="btn-install-pwa" style="display: none;">📲 Instalar App</button>
+          <button class="btn btn-primary" onclick="switchTab('orcamento')">+ Novo Orçamento</button>
+        </div>
+      </header>
+
+      <!-- ABA 1: DASHBOARD -->
+      <section id="tab-dashboard" class="tab-panel">
+        <div class="kpi-grid">
+          <div class="card">
+            <div class="kpi-label">Obras & Propostas</div>
+            <div class="kpi-value" id="kpi-obras">0</div>
+            <div class="kpi-meta">Em acompanhamento no banco</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Receita Prevista</div>
+            <div class="kpi-value" id="kpi-receita">R$ 0,00</div>
+            <div class="kpi-meta">Total em propostas e obras</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Perda Técnica Prevista</div>
+            <div class="kpi-value" id="kpi-perda">R$ 0,00</div>
+            <div class="kpi-meta">Margem de sobra/recorte embutida</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Materiais Monitorados</div>
+            <div class="kpi-value" id="kpi-materiais">0</div>
+            <div class="kpi-meta">Histórico de fornecedores e preços</div>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Visão Estratégica das Obras (Prazos e Progresso)</h2>
+              <span class="pill pill-info" id="obras-count-pill">0 registros</span>
+            </div>
+            <div id="lista-obras">Carregando obras...</div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Últimos Valores Pagos & Melhor Fornecedor</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Material</th>
+                    <th>Último Valor</th>
+                    <th>Melhor Opção</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-resumo-compras">
+                  <tr><td colspan="3">Carregando...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 2: ORÇAMENTO & WHATSAPP -->
+      <section id="tab-orcamento" class="tab-panel" style="display: none;">
+        <div class="two-col-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Montar Orçamento (Elétrica, Pintura e Drywall)</h2>
+            </div>
+
+            <form id="form-orcamento" class="form-grid">
+              <div class="form-group">
+                <label>Nome do Cliente *</label>
+                <input type="text" id="cli-nome" placeholder="Ex.: Marcos Almeida" required />
+              </div>
+              <div class="form-group">
+                <label>WhatsApp do Cliente *</label>
+                <input type="text" id="cli-telefone" placeholder="Ex.: 11999998888" required />
+              </div>
+              <div class="form-group">
+                <label>Título do Serviço / Obra *</label>
+                <input type="text" id="obra-titulo" placeholder="Ex.: Reforma Elétrica, Drywall e Pintura" required />
+              </div>
+              <div class="form-group">
+                <label>Prazo Estimado de Entrega</label>
+                <input type="date" id="obra-prazo" />
+              </div>
+              <div class="form-group full">
+                <label>Endereço / Observação do Local</label>
+                <input type="text" id="cli-endereco" placeholder="Bairro, rua ou referência" />
+              </div>
+
+              <div class="form-group full">
+                <div class="card-header" style="margin-bottom: 6px;">
+                  <label style="font-size: 0.9rem; color: var(--azul-marinho);">Itens do Orçamento</label>
+                  <button type="button" class="btn btn-outline" onclick="addOrcamentoItem()">+ Adicionar Item</button>
+                </div>
+                <div id="itens-orcamento-container"></div>
+              </div>
+
+              <div class="form-group full">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                  <input type="checkbox" id="incluir-deslocamento" checked style="width: auto;" />
+                  Incluir taxa de deslocamento configurada na calibragem
+                </label>
+              </div>
+
+              <div class="form-group full">
+                <button type="submit" class="btn btn-primary">Salvar Orçamento e Gerar Mensagem</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Resumo Financeiro & Envio Formal WhatsApp</h2>
+            </div>
+
+            <div id="resumo-calculo">
+              <p><strong>Mão de obra + margem:</strong> <span id="calc-mo">R$ 0,00</span></p>
+              <p><strong>Materiais previstos:</strong> <span id="calc-mat">R$ 0,00</span></p>
+              <p><strong>Perda técnica embutida:</strong> <span id="calc-perda">R$ 0,00</span></p>
+              <p><strong>Deslocamento:</strong> <span id="calc-desl">R$ 0,00</span></p>
+              <hr style="margin: 10px 0; border: none; border-top: 1px solid #EEF2F6;" />
+              <p style="font-size: 1.15rem; color: var(--azul-marinho);">
+                <strong>Total do Orçamento:</strong> <span id="calc-total">R$ 0,00</span>
+              </p>
+            </div>
+
+            <div class="whatsapp-preview" id="whatsapp-preview">
+              Preencha os dados e itens ao lado para gerar a mensagem formal de orçamento para o WhatsApp.
+            </div>
+
+            <div style="margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap;">
+              <a id="btn-abrir-whatsapp" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp" style="pointer-events: none; opacity: 0.6;">
+                📲 Enviar Orçamento via WhatsApp
+              </a>
+              <button type="button" class="btn btn-outline" onclick="copiarMensagemWhatsApp()">📋 Copiar Texto</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 3: COMPRAS & FORNECEDORES -->
+      <section id="tab-compras" class="tab-panel" style="display: none;">
+        <div class="two-col-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Registrar Compra de Material</h2>
+            </div>
+            <form id="form-compra" class="form-grid">
+              <div class="form-group">
+                <label>Fornecedor *</label>
+                <input type="text" id="comp-fornecedor" placeholder="Ex.: Elétrica Central / Gesso & Cia" required />
+              </div>
+              <div class="form-group">
+                <label>WhatsApp do Fornecedor</label>
+                <input type="text" id="comp-forn-zap" placeholder="Opcional" />
+              </div>
+              <div class="form-group">
+                <label>Material *</label>
+                <input type="text" id="comp-material" placeholder="Ex.: Cabo Flexível 2,5mm ou Chapa ST" required />
+              </div>
+              <div class="form-group">
+                <label>Categoria *</label>
+                <select id="comp-categoria">
+                  <option value="Eletrica">Elétrica</option>
+                  <option value="Drywall">Drywall</option>
+                  <option value="Pintura">Pintura</option>
+                  <option value="Geral">Geral</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Unidade *</label>
+                <input type="text" id="comp-unidade" placeholder="Ex.: rolo, chapa, lata, metro" required />
+              </div>
+              <div class="form-group">
+                <label>Quantidade *</label>
+                <input type="number" step="0.01" id="comp-qtd" value="1" required />
+              </div>
+              <div class="form-group">
+                <label>Valor Unitário (R$) *</label>
+                <input type="number" step="0.01" id="comp-valor" placeholder="0.00" required />
+              </div>
+              <div class="form-group">
+                <label>Data da Compra</label>
+                <input type="date" id="comp-data" />
+              </div>
+              <div class="form-group full">
+                <button type="submit" class="btn btn-primary">Salvar Compra no Histórico</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Comparativo: Onde Comprar e Último Preço</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Material</th>
+                    <th>Último Valor</th>
+                    <th>Último Fornecedor</th>
+                    <th>Melhor Fornecedor</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-compras-completa">
+                  <tr><td colspan="4">Nenhum material cadastrado ainda.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 4: CALIBRAGEM & PREÇOS -->
+      <section id="tab-calibragem" class="tab-panel" style="display: none;">
+        <div class="card" style="max-width: 720px;">
+          <div class="card-header">
+            <h2 class="card-title">Calibragem de Custos, Margem e Perdas Técnicas</h2>
+          </div>
+          <form id="form-calibragem">
+            <div class="form-grid" style="margin-bottom: 16px;">
+              <div class="form-group">
+                <label>Valor Hora Base (R$)</label>
+                <input type="number" step="0.01" id="cal-hora" required />
+              </div>
+              <div class="form-group">
+                <label>Taxa de Deslocamento / Visita (R$)</label>
+                <input type="number" step="0.01" id="cal-deslocamento" required />
+              </div>
+              <div class="form-group">
+                <label>Validade do Orçamento (dias)</label>
+                <input type="number" id="cal-validade" required />
+              </div>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-header">
+                <span>Margem de Lucro Desejada</span>
+                <span id="lbl-margem">25%</span>
+              </div>
+              <input type="range" min="0" max="100" step="1" id="cal-margem" oninput="syncSliderLabels()" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-header">
+                <span>Perda Técnica — Elétrica (cabos, conexões, sobras)</span>
+                <span id="lbl-perda-eletrica">5%</span>
+              </div>
+              <input type="range" min="0" max="40" step="1" id="cal-perda-eletrica" oninput="syncSliderLabels()" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-header">
+                <span>Perda Técnica — Drywall (recortes, emendas, chapas)</span>
+                <span id="lbl-perda-drywall">10%</span>
+              </div>
+              <input type="range" min="0" max="40" step="1" id="cal-perda-drywall" oninput="syncSliderLabels()" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-header">
+                <span>Perda Técnica — Pintura (respingos, absorção, lixas)</span>
+                <span id="lbl-perda-pintura">8%</span>
+              </div>
+              <input type="range" min="0" max="40" step="1" id="cal-perda-pintura" oninput="syncSliderLabels()" />
+            </div>
+
+            <button type="submit" class="btn btn-primary">Salvar Calibragem no Banco</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Navegação Inferior Mobile -->
+  <nav class="bottom-nav">
+    <button class="active" data-tab="dashboard">📊<span>Obras</span></button>
+    <button data-tab="orcamento">💬<span>Orçar</span></button>
+    <button data-tab="compras">🛒<span>Compras</span></button>
+    <button data-tab="calibragem">⚙️<span>Ajustes</span></button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
