@@ -16,7 +16,7 @@
   --raio-btn: 10px;
 }
 
-* {
+*, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -402,6 +402,16 @@ input[type="range"] {
   margin-bottom: 10px;
 }
 
+.previa-box {
+  background: var(--azul-claro-bg);
+  border: 1px solid #C5D9F0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  color: var(--azul-marinho);
+  margin-bottom: 12px;
+}
+
 .whatsapp-preview {
   background: #F4FBF6;
   border: 1px solid #B7E4C7;
@@ -456,14 +466,14 @@ input[type="range"] {
   }
   .bottom-nav {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     position: fixed;
     bottom: 0;
     left: 0;
     right: 0;
     background: var(--branco);
     border-top: 1px solid var(--borda-suave);
-    padding: 6px 4px;
+    padding: 6px 2px;
     z-index: 100;
     box-shadow: 0 -4px 16px rgba(13, 59, 102, 0.08);
   }
@@ -474,7 +484,7 @@ input[type="range"] {
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 600;
     color: var(--texto-secundario);
     padding: 6px 2px;

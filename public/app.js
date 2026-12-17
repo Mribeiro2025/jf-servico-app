@@ -11,6 +11,8 @@ const state = {
   servicos: [],
   materiais: [],
   obras: [],
+  estoqueItens: [],
+  estoqueMovimentacoes: [],
   ultimoLinkWhatsApp: "#",
 };
 
@@ -46,11 +48,16 @@ function switchTab(tabName) {
     dashboard: ["Dashboard & Visão Estratégica", "Acompanhamento de obras, prazos, perdas técnicas e compras"],
     orcamento: ["Orçamento & WhatsApp Formal", "Monte serviços de Elétrica, Pintura e Drywall com cálculo automático"],
     compras: ["Compras & Fornecedores", "Histórico de último valor pago e melhor opção por material"],
+    estoque: ["Estoque & Custos por Obra", "Controle de saldo, custo médio e baixa vinculada a cada obra"],
     calibragem: ["Calibragem & Preços", "Ajuste margens, deslocamento e percentuais de perda técnica"],
   };
   if (titles[tabName]) {
     document.getElementById("page-title").textContent = titles[tabName][0];
     document.getElementById("page-subtitle").textContent = titles[tabName][1];
+  }
+
+  if (tabName === "estoque") {
+    carregarEstoque();
   }
 }
 
@@ -99,6 +106,7 @@ function renderDashboard() {
       .map((o) => {
         const pct = Number(o.progresso_pct || 0);
         const prazoTxt = o.prazo_entrega ? `Prazo: ${o.prazo_entrega}` : "Sem prazo definido";
+        const matReal = Number(o.valor_materiais_real || 0);
         const pillClass =
           o.status === "Concluida" ? "pill-ok" : o.status === "Atencao_Prazo" ? "pill-warn" : "pill-info";
         return `
@@ -114,7 +122,7 @@ function renderDashboard() {
               <div class="progress-fill" style="width: ${pct}%;"></div>
             </div>
             <div style="font-size: 0.75rem; color: var(--texto-secundario);">
-              Progresso: ${pct}% • Perda prevista: ${formatBRL(o.valor_perda_tecnica)}
+              Progresso: ${pct}% • Perda prevista: ${formatBRL(o.valor_perda_tecnica)} • Mat. consumido (estoque): ${formatBRL(matReal)}
             </div>
           </div>
         `;
@@ -217,12 +225,12 @@ function montarTextoWhatsApp(clienteNome, tituloObra, itens, totalFinal, validad
     `*JF SERVIÇO — Eletricidade, Pintura e Drywall*\n` +
     `_Qualidade, segurança e acabamento perfeito!_\n\n` +
     `Olá, *${clienteNome || "Cliente"}*! Segue a proposta técnica:\n` +
-    `📋 *Projeto:* ${tituloObra || "Serviço Residencial/Comercial"}\n\n` +
+    `Projeto: *${tituloObra || "Serviço Residencial/Comercial"}*\n\n` +
     `*Escopo Previsto:*\n` +
     `${linhas.join("\n")}\n\n` +
-    `💰 *Total do Orçamento:* ${formatBRL(totalFinal)}\n` +
-    `⏳ *Validade:* ${validadeDias} dias\n` +
-    `📞 *Responsável:* Fábio — (11) 97603-7641`
+    `*Total do Orçamento:* ${formatBRL(totalFinal)}\n` +
+    `*Validade:* ${validadeDias} dias\n` +
+    `*Responsável:* Fábio — (11) 97603-7641`
   );
 }
 
@@ -302,6 +310,156 @@ function atualizarPreviaConsumoEstoque() {
   const custoObra = qtd * custoUnit;
   document.getElementById("est-previa-custo").textContent = formatBRL(custoObra);
 }
+
+function renderEstoque(itens = [], movimentacoes = [], obras = []) {
+  state.estoqueItens = itens;
+  state.estoqueMovimentacoes = movimentacoes;
+
+  const selItem = document.getElementById("est-cons-item");
+  if (selItem) {
+    if (!itens.length) {
+      selItem.innerHTML = `<option value="">Nenhum item em estoque</option>`;
+    } else {
+      selItem.innerHTML = itens
+        .map(
+          (it) =>
+            `<option value="${it.id}" data-custo="${it.custo_unitario_medio}">${it.material_nome} — Saldo: ${Number(it.quantidade_atual)} ${it.unidade} (${formatBRL(it.custo_unitario_medio)}/un)</option>`
+        )
+        .join("");
+    }
+  }
+
+  const selObra = document.getElementById("est-cons-obra");
+  const listaObrasFonte = obras.length ? obras : state.obras;
+  if (selObra) {
+    if (!listaObrasFonte.length) {
+      selObra.innerHTML = `<option value="">Nenhuma obra cadastrada</option>`;
+    } else {
+      selObra.innerHTML = listaObrasFonte
+        .map(
+          (o) =>
+            `<option value="${o.id}">${o.titulo}${o.cliente_nome ? ` (${o.cliente_nome})` : ""}</option>`
+        )
+        .join("");
+    }
+  }
+
+  const tbodySaldo = document.getElementById("tabela-estoque-saldo");
+  if (!itens.length) {
+    tbodySaldo.innerHTML = `<tr><td colspan="4">Nenhum item no estoque.</td></tr>`;
+  } else {
+    tbodySaldo.innerHTML = itens
+      .map((it) => {
+        const saldo = Number(it.quantidade_atual || 0);
+        const custoMed = Number(it.custo_unitario_medio || 0);
+        const totalEst = saldo * custoMed;
+        return `
+          <tr>
+            <td><strong>${it.material_nome}</strong><br><small style="color: var(--texto-secundario);">${it.categoria}</small></td>
+            <td><strong>${saldo}</strong> ${it.unidade}</td>
+            <td>${formatBRL(custoMed)}</td>
+            <td><strong>${formatBRL(totalEst)}</strong></td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+
+  const tbodyMov = document.getElementById("tabela-estoque-mov");
+  if (!movimentacoes.length) {
+    tbodyMov.innerHTML = `<tr><td colspan="4">Nenhuma movimentação registrada.</td></tr>`;
+  } else {
+    tbodyMov.innerHTML = movimentacoes
+      .map((m) => {
+        const ehConsumo = m.tipo === "CONSUMO_OBRA";
+        const badge = ehConsumo
+          ? `<span class="pill pill-warn">Baixa Obra</span>`
+          : `<span class="pill pill-ok">Entrada</span>`;
+        const obraInfo = m.obra_titulo
+          ? `${m.obra_titulo}${m.cliente_nome ? ` — ${m.cliente_nome}` : ""}`
+          : "Estoque geral";
+        return `
+          <tr>
+            <td>${badge}<br><strong>${m.material_nome}</strong></td>
+            <td>${obraInfo}${m.observacao ? `<br><small style="color: var(--texto-secundario);">${m.observacao}</small>` : ""}</td>
+            <td>${Number(m.quantidade)} ${m.unidade || ""}</td>
+            <td><strong>${formatBRL(m.custo_total)}</strong></td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+
+  atualizarPreviaConsumoEstoque();
+}
+
+async function carregarEstoque() {
+  try {
+    const res = await fetch("/api/estoque");
+    if (!res.ok) return;
+    const data = await res.json();
+    renderEstoque(data.itens || [], data.movimentacoes || [], data.obras || []);
+  } catch (err) {
+    console.warn("Erro ao carregar estoque:", err.message);
+  }
+}
+
+document.getElementById("est-cons-item").addEventListener("change", atualizarPreviaConsumoEstoque);
+document.getElementById("est-cons-qtd").addEventListener("input", atualizarPreviaConsumoEstoque);
+
+document.getElementById("form-estoque-entrada").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const payload = {
+    material_nome: document.getElementById("est-ent-material").value.trim(),
+    categoria: document.getElementById("est-ent-categoria").value,
+    unidade: document.getElementById("est-ent-unidade").value.trim() || "un",
+    quantidade: Number(document.getElementById("est-ent-qtd").value),
+    custo_unitario: Number(document.getElementById("est-ent-custo").value),
+    observacao: document.getElementById("est-ent-obs").value.trim() || null,
+  };
+
+  try {
+    const res = await fetch("/api/estoque/entrada", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "Erro ao dar entrada no estoque.");
+    e.target.reset();
+    document.getElementById("est-ent-unidade").value = "un";
+    document.getElementById("est-ent-qtd").value = 1;
+    showToast("Entrada registrada no estoque!");
+    await carregarEstoque();
+  } catch (err) {
+    showToast(err.message || "Erro ao registrar entrada.");
+  }
+});
+
+document.getElementById("form-estoque-consumo").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const payload = {
+    estoque_item_id: document.getElementById("est-cons-item").value,
+    obra_id: document.getElementById("est-cons-obra").value,
+    quantidade: Number(document.getElementById("est-cons-qtd").value),
+    observacao: document.getElementById("est-cons-obs").value.trim() || null,
+  };
+
+  try {
+    const res = await fetch("/api/estoque/consumir", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "Erro ao vincular consumo à obra.");
+    showToast(`Baixa feita! Custo atrelado à obra: ${formatBRL(data.custo_atrelado_obra)}`);
+    await carregarEstoque();
+    await carregarDashboard();
+  } catch (err) {
+    showToast(err.message || "Erro ao consumir estoque.");
+  }
+});
 
 function copiarMensagemWhatsApp() {
   const texto = document.getElementById("whatsapp-preview").textContent;
@@ -412,6 +570,7 @@ async function carregarDashboard() {
     state.obras = data.obras || [];
     preencherCalibragemForm();
     renderDashboard();
+    renderEstoque(state.estoqueItens, state.estoqueMovimentacoes, state.obras);
   } catch (err) {
     console.warn("Modo inicial/offline:", err.message);
   }
@@ -438,7 +597,16 @@ if ("serviceWorker" in navigator) {
 }
 
 // Inicialização
-addOrcamentoItem({ categoria: "Eletrica", descricao: "Pontos de tomada/iluminação", quantidade: 6, unidade: "ponto", valor_unitario_mo: 95, custo_material_estimado: 240 });
+addOrcamentoItem({
+  categoria: "Eletrica",
+  descricao: "Pontos de tomada/iluminação",
+  quantidade: 6,
+  unidade: "ponto",
+  valor_unitario_mo: 95,
+  custo_material_estimado: 240,
+});
 preencherCalibragemForm();
 renderDashboard();
+renderEstoque([], [], []);
 carregarDashboard();
+carregarEstoque();

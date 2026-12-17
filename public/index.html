@@ -1,4 +1,3 @@
-public/index.html
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -29,8 +28,8 @@ public/index.html
           <li><button class="nav-btn active" data-tab="dashboard">📊 Dashboard & Obras</button></li>
           <li><button class="nav-btn" data-tab="orcamento">💬 Orçamento & WhatsApp</button></li>
           <li><button class="nav-btn" data-tab="compras">🛒 Compras & Fornecedores</button></li>
-          <li><button class="nav-btn" data-tab="calibragem">⚙️ Calibragem & Preços</button></li>
           <li><button class="nav-btn" data-tab="estoque">📦 Estoque & Obras</button></li>
+          <li><button class="nav-btn" data-tab="calibragem">⚙️ Calibragem & Preços</button></li>
         </ul>
       </div>
 
@@ -265,7 +264,131 @@ public/index.html
         </div>
       </section>
 
-      <!-- ABA 4: CALIBRAGEM & PREÇOS -->
+      <!-- ABA 4: ESTOQUE & OBRAS -->
+      <section id="tab-estoque" class="tab-panel" style="display: none;">
+        <div class="two-col-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Entrada de Material no Estoque</h2>
+            </div>
+            <form id="form-estoque-entrada" class="form-grid">
+              <div class="form-group">
+                <label>Material *</label>
+                <input type="text" id="est-ent-material" placeholder="Ex.: Rolo de pintura" required />
+              </div>
+              <div class="form-group">
+                <label>Categoria *</label>
+                <select id="est-ent-categoria">
+                  <option value="Pintura">Pintura</option>
+                  <option value="Eletrica">Elétrica</option>
+                  <option value="Drywall">Drywall</option>
+                  <option value="Geral">Geral</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Unidade *</label>
+                <input type="text" id="est-ent-unidade" value="un" required />
+              </div>
+              <div class="form-group">
+                <label>Quantidade *</label>
+                <input type="number" step="0.01" min="0.01" id="est-ent-qtd" value="3" required />
+              </div>
+              <div class="form-group">
+                <label>Custo Unitário (R$) *</label>
+                <input type="number" step="0.01" min="0" id="est-ent-custo" placeholder="10.00" required />
+              </div>
+              <div class="form-group">
+                <label>Observação</label>
+                <input type="text" id="est-ent-obs" placeholder="Ex.: Compra em lote para reserva" />
+              </div>
+              <div class="form-group full">
+                <button type="submit" class="btn btn-primary">Registrar Entrada no Estoque</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Utilizar Estoque em Obra (Custo Vinculado)</h2>
+            </div>
+            <form id="form-estoque-consumo" class="form-grid">
+              <div class="form-group full">
+                <label>Material em Estoque *</label>
+                <select id="est-cons-item" required>
+                  <option value="">Carregando materiais...</option>
+                </select>
+              </div>
+              <div class="form-group full">
+                <label>Obra / Cliente *</label>
+                <select id="est-cons-obra" required>
+                  <option value="">Carregando obras...</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Quantidade Utilizada *</label>
+                <input type="number" step="0.01" min="0.01" id="est-cons-qtd" value="2" required />
+              </div>
+              <div class="form-group">
+                <label>Observação do Uso</label>
+                <input type="text" id="est-cons-obs" placeholder="Ex.: Pintura da sala / quarto" />
+              </div>
+              <div class="form-group full">
+                <div class="previa-box">
+                  <strong>Custo a atrelar à obra:</strong> <span id="est-previa-custo">R$ 0,00</span><br />
+                  <small style="color: var(--texto-secundario);">Abate o estoque e soma no custo real de materiais da obra, mesmo sem desembolso no dia.</small>
+                </div>
+                <button type="submit" class="btn btn-whatsapp" style="width: 100%;">Confirmar Baixa e Vincular à Obra</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Saldo Atual em Estoque</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Material</th>
+                    <th>Saldo</th>
+                    <th>Custo Médio</th>
+                    <th>Total em Estoque</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-estoque-saldo">
+                  <tr><td colspan="4">Nenhum item no estoque.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Movimentações & Custos por Obra</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tipo / Material</th>
+                    <th>Obra</th>
+                    <th>Qtd</th>
+                    <th>Custo</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-estoque-mov">
+                  <tr><td colspan="4">Nenhuma movimentação registrada.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 5: CALIBRAGEM & PREÇOS -->
       <section id="tab-calibragem" class="tab-panel" style="display: none;">
         <div class="card" style="max-width: 720px;">
           <div class="card-header">
@@ -331,6 +454,7 @@ public/index.html
     <button class="active" data-tab="dashboard">📊<span>Obras</span></button>
     <button data-tab="orcamento">💬<span>Orçar</span></button>
     <button data-tab="compras">🛒<span>Compras</span></button>
+    <button data-tab="estoque">📦<span>Estoque</span></button>
     <button data-tab="calibragem">⚙️<span>Ajustes</span></button>
   </nav>
 
