@@ -67,6 +67,176 @@ class OrcamentoIn(BaseModel):
     incluir_deslocamento: bool = True
     itens: List[ItemOrcamento]
 
+class EstoqueEntradaIn(BaseModel):
+    material_nome: str
+    categoria: str
+    unidade: str = "un"
+    quantidade: float
+    custo_unitario: float
+    observacao: Optional[str] = None
+
+
+class EstoqueConsumoIn(BaseModel):
+    estoque_item_id: str
+    obra_id: str
+    quantidade: float
+    observacao: Optional[str] = None
+
+
+@app.get("/api/estoque")
+def listar_estoque():
+    try:
+        with get_conn() as conn, conn.cursor() as cur:
+            cur.execute("SELECT * FROM estoque_itens ORDER BY material_nome;")
+            itens = cur.fetchall()
+
+            cur.execute("""
+                SELECT
+                    m.id,
+                    m.tipo,
+                    m.quantidade,
+                    m.custo_unitario,
+                    m.custo_total,
+                    m.observacao,
+                    m.criado_em,
+                    e.material_nome,
+                    e.unidade,
+                    o.titulo AS obra_titulo,
+                    c.nome AS cliente_nome
+                FROM estoque_movimentacoes m
+                JOIN estoque_itens e ON e.id = m.estoque_item_id
+                LEFT JOIN obras o ON o.id = m.obra_id
+                LEFT JOIN clientes c ON c.id = o.cliente_id
+                ORDER BY m.criado_em DESC
+                LIMIT 40;
+            """)
+            movimentacoes = cur.fetchall()
+
+            cur.execute("""
+                SELECT o.id, o.titulo, o.status, o.valor_materiais_previsto, o.valor_materiais_real, c.nome AS cliente_nome
+                FROM obras o
+                LEFT JOIN clientes c ON c.id = o.cliente_id
+                ORDER BY o.criado_em DESC;
+            """)
+            obras = cur.fetchall()
+
+        return {"itens": itens, "movimentacoes": movimentacoes, "obras": obras}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Erro ao carregar estoque: {exc}")
+
+
+@app.post("/api/estoque/entrada")
+def entrada_estoque(dados: EstoqueEntradaIn):
+    if dados.quantidade <= 0 or dados.custo_unitario < 0:
+        raise HTTPException(status_code=400, detail="Quantidade deve ser maior que zero e custo não negativo.")
+
+    try:
+        with get_conn() as conn, conn.cursor() as cur:
+            nome_limpo = dados.material_nome.strip()
+            cur.execute(
+                "SELECT * FROM estoque_itens WHERE LOWER(TRIM(material_nome)) = LOWER(TRIM(%s)) LIMIT 1;",
+                (nome_limpo,),
+            )
+            existente = cur.fetchone()
+
+            if existente:
+                qtd_ant = float(existente["quantidade_atual"])
+                custo_ant = float(existente["custo_unitario_medio"])
+                qtd_nova = qtd_ant + dados.quantidade
+                custo_medio = (
+                    ((qtd_ant * custo_ant) + (dados.quantidade * dados.custo_unitario)) / qtd_nova
+                    if qtd_nova > 0
+                    else dados.custo_unitario
+                )
+
+                cur.execute("""
+                    UPDATE estoque_itens
+                    SET quantidade_atual = %s,
+                        custo_unitario_medio = %s,
+                        unidade = %s,
+                        categoria = %s,
+                        atualizado_em = NOW()
+                    WHERE id = %s
+                    RETURNING *;
+                """, (round(qtd_nova, 2), round(custo_medio, 2), dados.unidade.strip(), dados.categoria, existente["id"]))
+                item = cur.fetchone()
+            else:
+                cur.execute("""
+                    INSERT INTO estoque_itens (material_nome, categoria, unidade, quantidade_atual, custo_unitario_medio)
+                    VALUES (%s, %s, %s, %s, %s)
+                    RETURNING *;
+                """, (nome_limpo, dados.categoria, dados.unidade.strip(), round(dados.quantidade, 2), round(dados.custo_unitario, 2)))
+                item = cur.fetchone()
+
+            custo_total = round(dados.quantidade * dados.custo_unitario, 2)
+            cur.execute("""
+                INSERT INTO estoque_movimentacoes
+                (estoque_item_id, tipo, quantidade, custo_unitario, custo_total, observacao)
+                VALUES (%s, 'ENTRADA', %s, %s, %s, %s);
+            """, (item["id"], dados.quantidade, dados.custo_unitario, custo_total, dados.observacao))
+
+            conn.commit()
+        return {"status": "ok", "item": item}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Erro ao dar entrada no estoque: {exc}")
+
+
+@app.post("/api/estoque/consumir")
+def consumir_estoque_na_obra(dados: EstoqueConsumoIn):
+    if dados.quantidade <= 0:
+        raise HTTPException(status_code=400, detail="Quantidade utilizada deve ser maior que zero.")
+
+    try:
+        with get_conn() as conn, conn.cursor() as cur:
+            cur.execute("SELECT * FROM estoque_itens WHERE id = %s;", (dados.estoque_item_id,))
+            item = cur.fetchone()
+            if not item:
+                raise HTTPException(status_code=404, detail="Material de estoque não encontrado.")
+
+            saldo_atual = float(item["quantidade_atual"])
+            if dados.quantidade > saldo_atual:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Saldo insuficiente em estoque ({saldo_atual:g} {item['unidade']} disponíveis).",
+                )
+
+            custo_unit = float(item["custo_unitario_medio"])
+            custo_atrelado = round(dados.quantidade * custo_unit, 2)
+            novo_saldo = round(saldo_atual - dados.quantidade, 2)
+
+            cur.execute("""
+                UPDATE estoque_itens
+                SET quantidade_atual = %s, atualizado_em = NOW()
+                WHERE id = %s;
+            """, (novo_saldo, item["id"]))
+
+            cur.execute("""
+                INSERT INTO estoque_movimentacoes
+                (estoque_item_id, obra_id, tipo, quantidade, custo_unitario, custo_total, observacao)
+                VALUES (%s, %s, 'CONSUMO_OBRA', %s, %s, %s, %s);
+            """, (item["id"], dados.obra_id, dados.quantidade, custo_unit, custo_atrelado, dados.observacao))
+
+            cur.execute("""
+                UPDATE obras
+                SET valor_materiais_real = COALESCE(valor_materiais_real, 0) + %s
+                WHERE id = %s;
+            """, (custo_atrelado, dados.obra_id))
+
+            conn.commit()
+        return {
+            "status": "ok",
+            "saldo_restante": novo_saldo,
+            "custo_atrelado_obra": custo_atrelado,
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Erro ao vincular consumo à obra: {exc}")
+
 
 @app.get("/api/health")
 def healthcheck():

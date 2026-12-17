@@ -295,6 +295,14 @@ function recalcularPreviewOrcamento() {
   document.getElementById(id).addEventListener("change", recalcularPreviewOrcamento);
 });
 
+function atualizarPreviaConsumoEstoque() {
+  const sel = document.getElementById("est-cons-item");
+  const qtd = Number(document.getElementById("est-cons-qtd").value || 0);
+  const custoUnit = Number(sel?.selectedOptions?.[0]?.dataset?.custo || 0);
+  const custoObra = qtd * custoUnit;
+  document.getElementById("est-previa-custo").textContent = formatBRL(custoObra);
+}
+
 function copiarMensagemWhatsApp() {
   const texto = document.getElementById("whatsapp-preview").textContent;
   navigator.clipboard.writeText(texto).then(() => showToast("Mensagem copiada para a área de transferência."));
